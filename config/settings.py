@@ -36,3 +36,9 @@ RECONCILIATION_BASELINE_TABLE = (
 RECONCILIATION_RESULTS_TABLE = (
     f"{OPERATIONS}.reconciliation_results"
 )
+
+# Fully qualified operations schema
+OPERATIONS = f"{CATALOG_NAME}.{OPERATIONS_SCHEMA}"
+
+# Centralized quarantine table
+QUARANTINE_TABLE = f"{OPERATIONS}.quarantine_records"
