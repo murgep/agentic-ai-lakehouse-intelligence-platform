@@ -1,3 +1,17 @@
+"""
+Centralized dataset configuration for the Retail360 platform.
+
+Used by ingestion, reconciliation and Silver processing frameworks.
+
+Configuration properties:
+    primary_key : Column identifying a business record.
+    sum_columns : Numeric columns used for reconciliation totals.
+    date_column : Date column used for minimum and maximum date checks.
+
+Use an empty list when numeric reconciliation is not required.
+Use None when date reconciliation is not required.
+"""
+
 DATASET_CONFIG = {
     "customers": {
         "primary_key": "customer_id",

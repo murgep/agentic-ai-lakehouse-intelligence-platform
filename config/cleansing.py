@@ -1,35 +1,29 @@
-# Define dataset-specific cleansing operations
+"""
+Centralized data cleansing configuration for Retail360.
+
+CLEANSING_CONFIG:
+    Defines column-level cleansing operations.
+    Operations are executed in the configured sequence.
+
+VALUE_MAPPING_CONFIG:
+    Maps source values to standardized business values.
+    Source keys must be lowercase because the framework
+    normalizes input values before comparison.
+"""
+
+# Dataset-specific cleansing operations
 CLEANSING_CONFIG = {
-
     "customers": {
-
-        # Remove unnecessary spaces and standardize missing names
-        "customer_name": [
-            "trim",
-            "empty_to_null"
-        ],
-
-        # Standardize region formatting
-        "region": [
-            "trim",
-            "initcap",
-            "empty_to_null"
-        ],
-
-        # Standardize customer segment formatting
-        "customer_segment": [
-            "trim",
-            "empty_to_null"
-        ]
+        "customer_name": ["trim", "empty_to_null"],
+        "region": ["trim", "initcap", "empty_to_null"],
+        "customer_segment": ["trim", "empty_to_null"]
     }
 }
 
-# Define standard business values for each dataset
+
+# Dataset-specific business value mappings
 VALUE_MAPPING_CONFIG = {
-
     "customers": {
-
-        # Map different representations to standard segments
         "customer_segment": {
             "regular": "Regular",
             "premium": "Premium",
