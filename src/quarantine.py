@@ -1,11 +1,20 @@
+# Import PySpark DataFrame and column types
 from pyspark.sql import DataFrame, Column
+
+# Import PySpark functions for data transformations
 from pyspark.sql import functions as F
-from src.deduplication import get_business_columns
+
+# Import Window for assigning occurrence sequences
+from pyspark.sql.window import Window
+
+# Import Delta Lake API for quarantine persistence
+from delta.tables import DeltaTable
+
+# Import shared business column and audit metadata definitions
 from src.deduplication import (
     get_business_columns,
     AUDIT_COLUMNS
 )
-from delta.tables import DeltaTable
 
 def build_business_key(
     df: DataFrame,
@@ -116,6 +125,52 @@ def build_quarantine_id() -> Column:
         256
     )
 
+
+def assign_occurrence_ids(df: DataFrame) -> DataFrame:
+    """
+    Assign unique quarantine IDs to repeated occurrences
+    while preserving the original ID for the first occurrence.
+    """
+
+    # Group records sharing the same original quarantine ID
+    occurrence_window = (
+        Window
+        .partitionBy("quarantine_id")
+        .orderBy(
+            F.col("_ingestion_timestamp").asc_nulls_last(),
+            F.col("_job_run_id").asc_nulls_last()
+        )
+    )
+
+    # Assign a sequential number within each identity group
+    df = df.withColumn(
+        "_occurrence_number",
+        F.row_number().over(occurrence_window)
+    )
+
+    # Generate a deterministic ID for additional occurrences
+    occurrence_id = F.sha2(
+        F.concat_ws(
+            "|",
+            F.col("quarantine_id"),
+            F.col("_occurrence_number").cast("string")
+        ),
+        256
+    )
+
+    # Preserve the original ID for the first occurrence
+    df = df.withColumn(
+        "quarantine_id",
+        F.when(
+            F.col("_occurrence_number") == 1,
+            F.col("quarantine_id")
+        ).otherwise(occurrence_id)
+    )
+
+    # Remove the temporary column to preserve the existing schema
+    return df.drop("_occurrence_number")
+
+
 def prepare_quarantine_records(
     df: DataFrame,
     source_table: str,
@@ -154,6 +209,9 @@ def prepare_quarantine_records(
         .withColumn("quarantine_status", F.lit("PENDING"))
     )
 
+    # Assign unique IDs to repeated physical occurrences
+    quarantine_df = assign_occurrence_ids(quarantine_df)
+    
     # Return only the standardized quarantine schema
     return quarantine_df.select(
         "quarantine_id",
