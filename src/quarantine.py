@@ -11,7 +11,7 @@ from pyspark.sql.window import Window
 from delta.tables import DeltaTable
 
 # Import shared business column and audit metadata definitions
-from src.deduplication import (
+from src.metadata import (
     get_business_columns,
     AUDIT_COLUMNS
 )
@@ -211,7 +211,7 @@ def prepare_quarantine_records(
 
     # Assign unique IDs to repeated physical occurrences
     quarantine_df = assign_occurrence_ids(quarantine_df)
-    
+
     # Return only the standardized quarantine schema
     return quarantine_df.select(
         "quarantine_id",
