@@ -3,31 +3,56 @@ from pyspark.sql import functions as F
 from decimal import Decimal
 from pyspark.sql import SparkSession
 
+# Import centralized primary key validation
+from config.datasets import normalize_primary_keys
+
 def calculate_metrics(
     df: DataFrame,
     dataset_config: dict
 ) -> dict:
+    """Calculate reconciliation metrics for single and composite keys."""
 
-    primary_key = dataset_config["primary_key"]
+    # Normalize and validate the configured primary keys
+    primary_keys = normalize_primary_keys(
+        dataset_config.get("primary_key")
+    )
 
+    # Verify that all primary key columns exist
+    missing_keys = set(primary_keys) - set(df.columns)
+
+    if missing_keys:
+        raise ValueError(
+            f"Missing primary key columns: {missing_keys}"
+        )
+
+    # Initialize NULL detection using the first primary key
+    null_key_condition = F.col(primary_keys[0]).isNull()
+
+    # A composite key is invalid if any component is NULL
+    for key in primary_keys[1:]:
+        null_key_condition = (
+            null_key_condition | F.col(key).isNull()
+        )
+
+    # Calculate record count, distinct valid keys and NULL key records
     expressions = [
         F.count("*").alias("record_count"),
 
-        F.countDistinct(primary_key).alias("distinct_keys"),
+        F.countDistinct(*primary_keys).alias("distinct_keys"),
 
         F.count(
-            F.when(F.col(primary_key).isNull(), 1)
+            F.when(null_key_condition, 1)
         ).alias("null_keys")
     ]
 
-    # Numeric reconciliation metrics
+    # Calculate numeric reconciliation metrics
     for column_name in dataset_config["sum_columns"]:
 
         expressions.append(
             F.sum(column_name).alias(f"sum_{column_name}")
         )
 
-    # Date reconciliation metrics
+    # Calculate date reconciliation metrics
     date_column = dataset_config["date_column"]
 
     if date_column:
@@ -37,8 +62,8 @@ def calculate_metrics(
             F.max(date_column).alias("max_date")
         ])
 
+    # Calculate all metrics in a single aggregation
     return df.agg(*expressions).first().asDict()
-
 
 def normalize_metric(metric_name: str, value):
 

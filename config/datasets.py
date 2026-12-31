@@ -54,3 +54,51 @@ DATASET_CONFIG = {
         "date_column": "return_date"
     }
 }
+
+def normalize_primary_keys(
+    primary_keys,
+    dataset_name: str = "dataset"
+) -> list[str]:
+    """Validate primary key configuration and return a list."""
+
+    # Convert a single primary key into a list
+    if isinstance(primary_keys, str):
+        primary_keys = [primary_keys]
+
+    # Ensure at least one primary key is configured
+    if not isinstance(primary_keys, list) or not primary_keys:
+        raise ValueError(
+            f"Invalid primary key configuration for {dataset_name}"
+        )
+
+    # Reject invalid or empty column names
+    for key in primary_keys:
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError(
+                f"Invalid primary key column for {dataset_name}"
+            )
+
+    # Remove accidental leading and trailing spaces
+    primary_keys = [key.strip() for key in primary_keys]
+
+    # Prevent repeated primary key columns
+    if len(primary_keys) != len(set(primary_keys)):
+        raise ValueError(
+            f"Duplicate primary key columns for {dataset_name}"
+        )
+
+    return primary_keys
+
+
+def get_primary_keys(dataset_name: str) -> list[str]:
+    """Retrieve validated primary keys for a registered dataset."""
+
+    # Verify that the dataset is registered
+    if dataset_name not in DATASET_CONFIG:
+        raise ValueError(f"Unknown dataset: {dataset_name}")
+
+    # Retrieve the configured primary key
+    primary_keys = DATASET_CONFIG[dataset_name].get("primary_key")
+
+    # Reuse centralized primary key validation
+    return normalize_primary_keys(primary_keys, dataset_name)
